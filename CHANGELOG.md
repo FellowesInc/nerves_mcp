@@ -71,6 +71,13 @@ All notable changes to this fork are documented here. The format follows
 
 ### Fixed
 
+- The probe no longer grows the device's memory until the OOM killer reboots
+  it. The shell's `group` keeps every line typed at it with no cap, and the
+  marker makes every probe a new line, so a serial console grew about 40 MB a
+  day on a 32-bit board. The probe now turns that history off with
+  `:io.setopts(line_history: false)` before it reads the UUID. A reboot turns
+  it back on, and the first probe after one turns it off again. An OTP without
+  the option answers `{:error, :enotsup}`, and the probe goes ahead.
 - A serial console run by `nbtty --wait-input` is no longer reported `down`
   after every boot. nbtty drops all input and output
   until a read carries a carriage return, and the probe only ever sent `\n`.

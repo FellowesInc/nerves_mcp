@@ -3,6 +3,7 @@ defmodule NervesMCP.Connection.EvalTemplateTest do
 
   alias NervesMCP.Connection.EvalTemplate
   alias NervesMCP.Connection.EvalTemplate.Matcher
+  alias NervesMCP.Test.ConsoleGroup
 
   describe "wrapping" do
     test "the wrapped code is a single expression that carries the code as base64" do
@@ -51,6 +52,32 @@ defmodule NervesMCP.Connection.EvalTemplateTest do
                "echo 'ABCD_START'\nuname -a\necho 'ABCD_END'\n"
 
       assert EvalTemplate.shell_eval_output("uname -a", "ABCD") =~ "uname -a 2>&1"
+    end
+  end
+
+  describe "the probe" do
+    # The shell's group keeps every line typed at it, and the marker makes each
+    # probe a new line. On a serial console that was about 40 MB a day.
+    test "turns off the console's line history" do
+      console = start_console(:shell)
+      assert ConsoleGroup.line_history?(console)
+
+      output = ConsoleGroup.eval(console, EvalTemplate.eval(EvalTemplate.probe_code(), "ABCD"))
+
+      assert output =~ "ABCD_END"
+      refute ConsoleGroup.line_history?(console)
+    end
+
+    # A group with no shell refuses the option, the same way any group on OTP 25
+    # does. The host has no Nerves.Runtime, so reaching the UUID read is as far
+    # as the probe gets here.
+    test "still reads the UUID when the console can't turn history off" do
+      console = start_console(:noshell)
+      assert :io.setopts(console.group, line_history: false) == {:error, :enotsup}
+
+      output = ConsoleGroup.eval(console, EvalTemplate.eval(EvalTemplate.probe_code(), "ABCD"))
+
+      assert output =~ "Nerves.Runtime.KV.get_active/1 is undefined"
     end
   end
 
@@ -130,6 +157,12 @@ defmodule NervesMCP.Connection.EvalTemplateTest do
       {:cont, matcher} = Matcher.feed(matcher, "some noise")
       assert Matcher.output?(matcher)
     end
+  end
+
+  defp start_console(kind) do
+    console = ConsoleGroup.start(kind)
+    on_exit(fn -> ConsoleGroup.stop(console) end)
+    console
   end
 
   defp matcher(), do: Matcher.new("ABCD", :elixir)
