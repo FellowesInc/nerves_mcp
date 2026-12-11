@@ -124,10 +124,24 @@ defmodule NervesMCP.Connection.EvalTemplate do
   @doc """
   The code the probe runs. Short enough to answer fast, specific enough that the
   reply identifies a Nerves device.
+
+  It turns off the console's line history first. The shell's `group` keeps
+  every expression typed at it in memory with no cap, and the probe is a new
+  expression every time because of its marker. A probe every 10 s grows that by
+  about 40 MB a day on a 32-bit board until the OOM killer takes the VM down.
+  The setting lives in `group`, so a reboot turns history back on, and the first
+  thing a rebooted device gets is a probe. The SSH connection's session is
+  `TERM=dumb`, which keeps no history to begin with, so this is for the serial
+  console. On an OTP without the option, such as 25, or a `group` with no
+  shell, `:io.setopts/1` answers `{:error, :enotsup}`, and the UUID read goes
+  ahead either way.
   """
   @spec probe_code() :: String.t()
   def probe_code() do
-    ~s|Nerves.Runtime.KV.get_active("nerves_fw_uuid")|
+    """
+    _ = :io.setopts(line_history: false)
+    Nerves.Runtime.KV.get_active("nerves_fw_uuid")
+    """
   end
 
   @doc """

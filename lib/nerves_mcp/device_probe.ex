@@ -7,8 +7,10 @@ defmodule NervesMCP.DeviceProbe do
   sent to the device. A device that is already `:down` or `:unknown` is probed
   on every tick instead, so a busy client does not hold off the recovery.
 
-  The probe evaluates the Nerves firmware UUID and classifies the connection
-  into one of:
+  The probe turns off the console's line history, which would otherwise keep
+  every probe in memory on the device (see
+  `NervesMCP.Connection.EvalTemplate.probe_code/0`), then evaluates the Nerves
+  firmware UUID and classifies the connection into one of:
 
     * `:nerves`  — Elixir evaluated and a firmware UUID came back (confirmed Nerves)
     * `:elixir`  — Elixir evaluated but no UUID (Elixir runs, not a Nerves device)
@@ -98,7 +100,7 @@ defmodule NervesMCP.DeviceProbe do
   @doc """
   Apply a UUID read the caller already has, with no probe of its own.
 
-  `is_device_up` and `is_device_updated_to` evaluate the same expression the
+  `is_device_up` and `is_device_updated_to` evaluate the same UUID read the
   probe does, so their answer classifies the same way. Handing it over beats
   `refresh/1`, which spends up to another #{@probe_timeout} ms past a deadline
   the tool is already near, and which can cast a `:down` over a poll that just
